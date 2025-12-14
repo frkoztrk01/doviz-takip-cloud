@@ -1,0 +1,22 @@
+erDiagram
+    CURRENCIES {
+        int id PK
+        string code UK "Para birimi kodu (USD, EUR, TRY)"
+        string name "Para birimi adı"
+        string symbol "Para birimi sembolü"
+        datetime created_at
+        datetime updated_at
+    }
+    
+    EXCHANGE_RATES {
+        int id PK
+        int base_currency_id FK "Baz para birimi (örn: TRY)"
+        int target_currency_id FK "Hedef para birimi (örn: USD)"
+        decimal rate "Döviz kuru"
+        date date "Kur tarihi"
+        datetime created_at
+        datetime updated_at
+    }
+    
+    CURRENCIES ||--o{ EXCHANGE_RATES : "base_currency_id (Baz para birimi)"
+    CURRENCIES ||--o{ EXCHANGE_RATES : "target_currency_id (Hedef para birimi)"

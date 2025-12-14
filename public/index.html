@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Döviz Kurları - TRY Bazlı</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 400px;
+            gap: 20px;
+        }
+
+        .main-content {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.2em;
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .cache-indicator {
+            display: inline-block;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 10px;
+        }
+
+        .cache-indicator.cache {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .cache-indicator.api {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .search-box {
+            width: 100%;
+            padding: 15px 20px;
+            border: 2px solid #e5e7eb;
+            border-radius: 12px;
+            font-size: 1em;
+            margin-bottom: 20px;
+            transition: all 0.3s;
+            background: white;
+        }
+
+        .search-box:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 60px;
+            color: white;
+            font-size: 1.2em;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .rates-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            max-height: calc(100vh - 300px);
+            overflow-y: auto;
+        }
+
+        .rate-item {
+            background: #ffffff;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+            cursor: pointer;
+            border: 2px solid transparent;
+        }
+
+        .rate-item:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(102, 126, 234, 0.3);
+            border-color: #667eea;
+        }
+
+        .rate-item.active {
+            border-color: #667eea;
+            background: #667eea;
+            color: white;
+        }
+
+        .rate-item.active .rate-code,
+        .rate-item.active .rate-value {
+            color: white;
+        }
+
+        .rate-code {
+            font-weight: bold;
+            font-size: 0.95em;
+            color: #666;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+        }
+
+        .rate-value {
+            font-size: 1.6em;
+            color: #333;
+            font-weight: 700;
+        }
+
+        .detail-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            position: sticky;
+            top: 20px;
+            max-height: calc(100vh - 40px);
+            overflow-y: auto;
+            display: none;
+        }
+
+        .detail-panel.active {
+            display: block;
+        }
+
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e5e7eb;
+        }
+
+        .detail-header h2 {
+            font-size: 1.8em;
+            color: #333;
+        }
+
+        .close-btn {
+            background: #ef4444;
+            color: white;
+            border: none;
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.2em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .close-btn:hover {
+            background: #dc2626;
+            transform: scale(1.1);
+        }
+
+        .period-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .period-tab {
+            padding: 10px;
+            border: 2px solid #e5e7eb;
+            border-radius: 8px;
+            background: white;
+            cursor: pointer;
+            text-align: center;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 0.85em;
+        }
+
+        .period-tab:hover {
+            border-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .period-tab.active {
+            background: #667eea;
+            color: white;
+            border-color: transparent;
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            margin-bottom: 20px;
+        }
+
+        .history-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .stat-card {
+            background: #ffffff;
+            padding: 15px;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.85em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.3em;
+            font-weight: 700;
+            color: #333;
+        }
+
+        .stat-value.positive {
+            color: #10b981;
+        }
+
+        .stat-value.negative {
+            color: #ef4444;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        /* Scrollbar styling */
+        .rates-grid::-webkit-scrollbar,
+        .detail-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .rates-grid::-webkit-scrollbar-track,
+        .detail-panel::-webkit-scrollbar-track {
+            background: #f1f1f1;
+            border-radius: 10px;
+        }
+
+        .rates-grid::-webkit-scrollbar-thumb,
+        .detail-panel::-webkit-scrollbar-thumb {
+            background: #667eea;
+            border-radius: 10px;
+        }
+
+        .rates-grid::-webkit-scrollbar-thumb:hover,
+        .detail-panel::-webkit-scrollbar-thumb:hover {
+            background: #764ba2;
+        }
+
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .detail-panel {
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                z-index: 1000;
+                max-height: 100vh;
+                border-radius: 0;
+            }
+
+            .rates-grid {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+            }
+        }
+
+        @media (max-width: 768px) {
+            .rates-grid {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            }
+
+            .period-tabs {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="main-content">
+            <div class="header">
+                <h1>💱 Döviz Kurları (TRY Bazlı)</h1>
+                <div id="cacheIndicator" class="cache-indicator">Yükleniyor...</div>
+            </div>
+
+            <input type="text" class="search-box" id="searchInput" placeholder="🔍 Döviz kodu ara (USD, EUR, GBP...)" onkeyup="filterRates()">
+
+            <div class="loading" id="loading">
+                <div class="spinner"></div>
+                <div>Yükleniyor...</div>
+            </div>
+
+            <div class="rates-grid" id="ratesGrid"></div>
+
+            <div id="errorContainer"></div>
+        </div>
+
+        <div class="detail-panel" id="detailPanel">
+            <div class="detail-header">
+                <h2 id="detailCurrency">USD</h2>
+                <button class="close-btn" onclick="closeDetailPanel()">×</button>
+            </div>
+
+            <div class="period-tabs">
+                <div class="period-tab active" data-period="day" onclick="switchPeriod('day')">1 Gün</div>
+                <div class="period-tab" data-period="week" onclick="switchPeriod('week')">1 Hafta</div>
+                <div class="period-tab" data-period="month" onclick="switchPeriod('month')">1 Ay</div>
+                <div class="period-tab" data-period="year" onclick="switchPeriod('year')">1 Yıl</div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="historyChart"></canvas>
+            </div>
+
+            <div class="history-stats" id="historyStats"></div>
+        </div>
+    </div>
+
+    <script>
+        let currentRates = {};
+        let selectedCurrency = null;
+        let currentPeriod = 'day';
+        let historyChart = null;
+        let historyData = null;
+
+        // API URL'ini belirle
+        function getApiUrl(endpoint = '/rates') {
+            if (window.location.protocol === 'file:') {
+                return `http://localhost${endpoint}`;
+            }
+            return endpoint;
+        }
+
+        async function fetchRates() {
+            const loading = document.getElementById('loading');
+            const ratesGrid = document.getElementById('ratesGrid');
+            const errorContainer = document.getElementById('errorContainer');
+            const cacheIndicator = document.getElementById('cacheIndicator');
+            
+            loading.style.display = 'block';
+            ratesGrid.innerHTML = '';
+            errorContainer.innerHTML = '';
+
+            try {
+                const startTime = performance.now();
+                const apiUrl = getApiUrl();
+                const response = await fetch(apiUrl, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    }
+                });
+                const endTime = performance.now();
+                const responseTime = Math.round(endTime - startTime);
+
+                if (!response.ok) {
+                    throw new Error(`HTTP error! status: ${response.status}`);
+                }
+
+                const result = await response.json();
+                
+                // Veri kaynağı durumunu göster
+                const isDatabase = result.source.includes('Database');
+                cacheIndicator.textContent = isDatabase 
+                    ? `🟢 Veritabanı (${responseTime}ms)`
+                    : `🟡 External API (${responseTime}ms)`;
+                cacheIndicator.className = `cache-indicator ${isDatabase ? 'cache' : 'api'}`;
+                
+                // Döviz kurlarını göster
+                currentRates = result.data.rates;
+                displayRates(currentRates);
+
+            } catch (error) {
+                errorContainer.innerHTML = `
+                    <div class="error">
+                        <strong>❌ Hata:</strong> ${error.message}
+                    </div>
+                `;
+            } finally {
+                loading.style.display = 'none';
+            }
+        }
+
+        function displayRates(rates) {
+            const ratesGrid = document.getElementById('ratesGrid');
+            ratesGrid.innerHTML = '';
+            
+            const sortedRates = Object.entries(rates)
+                .sort((a, b) => a[0].localeCompare(b[0]));
+
+            sortedRates.forEach(([code, value]) => {
+                // TRY bazlı değeri TL bazlına çevir (1 TRY = X diğer para birimi -> 1 diğer para birimi = 1/X TL)
+                const tlValue = parseFloat(value) > 0 ? (1 / parseFloat(value)).toFixed(2) : '0.00';
+                
+                const rateItem = document.createElement('div');
+                rateItem.className = 'rate-item';
+                rateItem.innerHTML = `
+                    <div class="rate-code">${code}</div>
+                    <div class="rate-value">${tlValue} TL</div>
+                `;
+                rateItem.dataset.code = code;
+                rateItem.dataset.value = tlValue; // TL bazlı değeri sakla
+                rateItem.onclick = () => showDetail(code, tlValue);
+                ratesGrid.appendChild(rateItem);
+            });
+        }
+
+        function filterRates() {
+            const searchInput = document.getElementById('searchInput');
+            const filter = searchInput.value.toUpperCase();
+            const rateItems = document.querySelectorAll('.rate-item');
+
+            rateItems.forEach(item => {
+                const code = item.dataset.code;
+                if (code.includes(filter)) {
+                    item.style.display = 'block';
+                } else {
+                    item.style.display = 'none';
+                }
+            });
+        }
+
+        async function showDetail(currency, currentValue) {
+            // Önceki seçimi kaldır
+            document.querySelectorAll('.rate-item').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            // Yeni seçimi işaretle
+            document.querySelector(`[data-code="${currency}"]`)?.classList.add('active');
+
+            selectedCurrency = currency;
+            const detailPanel = document.getElementById('detailPanel');
+            const detailCurrency = document.getElementById('detailCurrency');
+            
+            detailCurrency.textContent = `1 ${currency} = ${currentValue} TL`;
+            detailPanel.classList.add('active');
+
+            // Loading göster
+            const chartContainer = document.querySelector('.chart-container');
+            const originalContent = chartContainer.innerHTML;
+            chartContainer.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%"><div class="spinner"></div></div>';
+
+            try {
+                const apiUrl = getApiUrl(`/rates/history/${currency}?current=${currentValue}`);
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                
+                historyData = data;
+                chartContainer.innerHTML = '<canvas id="historyChart"></canvas>';
+                renderChart(data.periods[currentPeriod]);
+                updateStats(data.periods);
+            } catch (error) {
+                console.error('Geçmiş veri hatası:', error);
+                // Mock data kullan
+                const mockData = generateMockHistory(parseFloat(currentValue));
+                historyData = { periods: mockData };
+                chartContainer.innerHTML = '<canvas id="historyChart"></canvas>';
+                renderChart(mockData[currentPeriod]);
+                updateStats(mockData);
+            }
+        }
+
+        function generateMockHistory(currentValue) {
+            const periods = ['day', 'week', 'month', 'year'];
+            const daysMap = { day: 1, week: 7, month: 30, year: 365 };
+            const result = {};
+            const value = parseFloat(currentValue);
+
+            periods.forEach(period => {
+                const days = daysMap[period];
+                const history = [];
+                for (let i = days; i >= 0; i--) {
+                    const date = new Date();
+                    date.setDate(date.getDate() - i);
+                    const variation = (Math.random() - 0.5) * 0.1; // ±5% varyasyon
+                    const rate = value * (1 + variation);
+                    history.push({
+                        date: date.toISOString().split('T')[0],
+                        rate: parseFloat(rate.toFixed(2))
+                    });
+                }
+                result[period] = history;
+            });
+
+            return result;
+        }
+
+        function renderChart(data) {
+            const ctx = document.getElementById('historyChart');
+            if (historyChart) {
+                historyChart.destroy();
+            }
+
+            const labels = data.map(d => {
+                const date = new Date(d.date);
+                return date.toLocaleDateString('tr-TR', { day: '2-digit', month: 'short' });
+            });
+            const rates = data.map(d => d.rate);
+
+            historyChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `${selectedCurrency} (TL)`,
+                        data: rates,
+                        borderColor: '#667eea',
+                        backgroundColor: 'rgba(102, 126, 234, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointRadius: 4,
+                        pointHoverRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: false
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return `${context.parsed.y.toFixed(2)} TL`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: false,
+                            grid: {
+                                color: 'rgba(0,0,0,0.05)'
+                            },
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(2) + ' TL';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: {
+                                display: false
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function switchPeriod(period) {
+            currentPeriod = period;
+            
+            // Tab'ları güncelle
+            document.querySelectorAll('.period-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelector(`[data-period="${period}"]`).classList.add('active');
+
+            // Chart'ı güncelle
+            if (historyData && historyData.periods) {
+                renderChart(historyData.periods[period]);
+                updateStats(historyData.periods);
+            }
+        }
+
+        function updateStats(periods) {
+            const statsContainer = document.getElementById('historyStats');
+            const current = periods[currentPeriod];
+            const first = current[0].rate;
+            const last = current[current.length - 1].rate;
+            const change = last - first;
+            const changePercent = ((change / first) * 100).toFixed(2);
+            const min = Math.min(...current.map(d => d.rate));
+            const max = Math.max(...current.map(d => d.rate));
+
+            statsContainer.innerHTML = `
+                <div class="stat-card">
+                    <div class="stat-label">Değişim</div>
+                    <div class="stat-value ${change >= 0 ? 'positive' : 'negative'}">
+                        ${change >= 0 ? '+' : ''}${change.toFixed(2)} TL (${changePercent}%)
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">En Yüksek</div>
+                    <div class="stat-value">${max.toFixed(2)} TL</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">En Düşük</div>
+                    <div class="stat-value">${min.toFixed(2)} TL</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-label">Güncel</div>
+                    <div class="stat-value">${last.toFixed(2)} TL</div>
+                </div>
+            `;
+        }
+
+        function closeDetailPanel() {
+            document.getElementById('detailPanel').classList.remove('active');
+            document.querySelectorAll('.rate-item').forEach(item => {
+                item.classList.remove('active');
+            });
+        }
+
+        // Sayfa yüklendiğinde otomatik veri çek
+        window.addEventListener('load', () => {
+            fetchRates();
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,71 @@
+╔══════════════════════════════════════════════════════════════════════════════╗
+║                    VERİTABANI VARLIK İLİŞKİ DİYAGRAMI                        ║
+║                         DÖVİZ KURU TAKİP SİSTEMİ                             ║
+╚══════════════════════════════════════════════════════════════════════════════╝
+
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           CURRENCIES (Para Birimleri)                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ PK │ id                    │ INTEGER │ AUTO_INCREMENT │ PRIMARY KEY         │
+│ UK │ code                  │ STRING  │ NOT NULL       │ UNIQUE (USD, EUR...)│
+│    │ name                  │ STRING  │ NOT NULL       │ Para birimi adı     │
+│    │ symbol                │ STRING  │ NULL           │ Para birimi sembolü│
+│    │ created_at            │ DATETIME│                │ Oluşturulma tarihi │
+│    │ updated_at            │ DATETIME│                │ Güncellenme tarihi │
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    │
+                                    │ 1:N (base_currency_id)
+                                    │
+                                    ▼
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        EXCHANGE_RATES (Döviz Kurları)                        │
+├─────────────────────────────────────────────────────────────────────────────┤
+│ PK │ id                    │ INTEGER │ AUTO_INCREMENT │ PRIMARY KEY         │
+│ FK │ base_currency_id      │ INTEGER │ NOT NULL       │ → CURRENCIES.id     │
+│ FK │ target_currency_id    │ INTEGER │ NOT NULL       │ → CURRENCIES.id     │
+│    │ rate                  │ DECIMAL │ NOT NULL       │ Döviz kuru değeri   │
+│    │ date                  │ DATE    │ NOT NULL       │ Kur tarihi          │
+│    │ created_at            │ DATETIME│                │ Oluşturulma tarihi │
+│    │ updated_at            │ DATETIME│                │ Güncellenme tarihi │
+│    │                                                                    │
+│ UK │ (base_currency_id, target_currency_id, date) │ UNIQUE INDEX         │
+│ IDX│ date                  │ INDEX   │                │ Tarih sorguları için│
+│ IDX│ base_currency_id      │ INDEX   │                │ Baz para sorguları │
+│ IDX│ target_currency_id    │ INDEX   │                │ Hedef para sorguları│
+└─────────────────────────────────────────────────────────────────────────────┘
+                                    ▲
+                                    │
+                                    │ 1:N (target_currency_id)
+                                    │
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                           CURRENCIES (Para Birimleri)                        │
+└─────────────────────────────────────────────────────────────────────────────┘
+
+═══════════════════════════════════════════════════════════════════════════════
+
+İLİŞKİLER:
+──────────
+1. CURRENCIES (1) ──< EXCHANGE_RATES (N) : base_currency_id
+   → Bir para birimi, birçok döviz kuru kaydında baz para birimi olabilir
+
+2. CURRENCIES (1) ──< EXCHANGE_RATES (N) : target_currency_id
+   → Bir para birimi, birçok döviz kuru kaydında hedef para birimi olabilir
+
+KISITLAMALAR:
+─────────────
+• Her gün için aynı baz ve hedef para birimi kombinasyonu sadece bir kez kaydedilebilir
+• Para birimi kodları benzersiz olmalıdır (UNIQUE constraint)
+• Foreign key kısıtlamaları referans bütünlüğünü sağlar
+
+ÖRNEK VERİ:
+───────────
+CURRENCIES:
+  id │ code │ name           │ symbol
+  1  │ TRY  │ Türk Lirası   │ ₺
+  2  │ USD  │ Amerikan Doları│ $
+  3  │ EUR  │ Euro           │ €
+
+EXCHANGE_RATES:
+  id │ base_currency_id │ target_currency_id │ rate    │ date
+  1  │ 1 (TRY)         │ 2 (USD)            │ 0.032   │ 2024-01-15
+  2  │ 1 (TRY)         │ 3 (EUR)            │ 0.029   │ 2024-01-15
